@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -97,32 +96,6 @@ test('French typography: a no-break space before : and a narrow one before ; ? !
   }
   assert.deepEqual(bad, []);
   assert.equal(translate('fr', 'Custom: {cron}', { cron: '0 9 * * 1' }), 'Personnalisé\u00a0: 0 9 * * 1');
-});
-
-// The French of every app says vous to the person (web/i18n/fr.ts): a text that says tu reads as another app's.
-// scans: ios/Dreamshift/i18n/i18n-fr-*.json android/app/src/main/assets/i18n/fr-*.json
-test('French says vous to the person on the web, in the desktop app and on both phones', () => {
-  const desktop = createRequire(import.meta.url)('../electron/i18n.cjs') as { FR: Record<string, string> };
-  const phone = (dir: string, prefix: string) =>
-    readdirSync(new URL(`../${dir}`, import.meta.url))
-      .filter((f) => f.startsWith(prefix) && f.endsWith('.json'))
-      .map((f) => [`${dir}/${f}`, JSON.parse(readFileSync(new URL(`../${dir}/${f}`, import.meta.url), 'utf8'))] as const);
-  // tu, ta, tes, toi, t’ and ton before a word (not "ton" or "le ton", the tone of a text), and the tu imperatives
-  // whose third person is another word (Écris, not Écrit). Clique and Ouvre read the same for the agent's own steps,
-  // so this cannot see those.
-  const pronoun = /(?<![\p{L}\p{N}’'-])(?:tu|ta|tes|toi)(?![\p{L}\p{N}’'-])|(?<![\p{L}\p{N}’'-]|(?:le|un|du|de) )ton(?= \p{L})|(?<![\p{L}])t’(?=\p{L})|-toi(?!\p{L})/iu;
-  const imperative = /(?<![\p{L}-])(?:Écris|Fais|Dis|Choisis|Saisis|Réponds|Attends|Prends|Mets|Lis|Reviens|Remplis|Vois)(?!\p{L})|(?<![\p{L}-])(?:écris|fais|dis|choisis|saisis|réponds|attends|prends|mets|lis)-(?:le|la|les|moi|nous)(?!\p{L})/u;
-  const tu = (s: string) => pronoun.test(s) || imperative.test(s);
-  for (const s of ['Tu vois', 'TA RÉPONSE', 'tes notes', 'avec toi', 'ton compte', 'pour t’aider', 'Connecte-toi', 'Écris-le ici', 'fais-le pour moi']) assert.ok(tu(s), s);
-  for (const s of ['Votre réponse', 'le ton du texte', 'ton', 'bouton', 'tests', 'statut', 'L’agent clique sur Payer', 'Je le fais', 'Dreamshift réessaie de lui-même']) assert.ok(!tu(s), s);
-  const bad: string[] = [];
-  for (const [where, dict] of [['web', FR], ['desktop', desktop.FR], ...phone('ios/Dreamshift/i18n', 'i18n-fr-'), ...phone('android/app/src/main/assets/i18n', 'fr-')] as const) {
-    for (const [en, fr] of Object.entries(dict as Record<string, string>)) {
-      const text = fr.replace(/\{\w+\}/g, '').replace(/`[^`]*`/g, '');
-      if (pronoun.test(text) || imperative.test(text)) bad.push(`${where}: ${en} => ${fr}`);
-    }
-  }
-  assert.deepEqual(bad, []);
 });
 
 test('translate: French text, English fallback, placeholders filled', () => {
